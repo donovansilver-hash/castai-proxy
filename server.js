@@ -1,14 +1,26 @@
 const express = require('express');
-const cors = require('cors');
-
 const app = express();
 const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.ANTHROPIC_API_KEY;
 
-app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') return res.sendStatus(200);
+  next();
+});
+
+app.use(express.json({ limit: '20mb' }));
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', hasKey: !!API_KEY });
+});
 
 app.post('/api/claude', async (req, res) => {
+  if (!API_KEY) {
+    return res.status(500).json({ error: { message: 'No API key configured on server' } });
+  }
   try {
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -26,6 +38,4 @@ app.post('/api/claude', async (req, res) => {
   }
 });
 
-app.get('/health', (req, res) => res.json({ status: 'ok' }));
-
-app.listen(PORT, () => console.log(`CastAI proxy running on port ${PORT}`));
+app.listen(PORT, () => console.log(`CastAI proxy running on port ${PORT}, key set: ${!!API_KEY}`));
